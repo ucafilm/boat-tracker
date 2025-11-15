@@ -168,9 +168,11 @@
             }
 
             // Function to play a notification sound
-            function playAlertSound(note = "C5") {
+            function playAlertSound(note = "C5") { // Removed delay parameter
                 if (isMuted || !audioReady) return;
+                
                 try {
+                    // Play immediately
                     synth.triggerAttackRelease(note, "8n");
                 } catch (e) {
                     console.error("Audio play failed:", e);
@@ -291,7 +293,7 @@
                         avatarLetter = 'E';
                         botName = 'Evil Alert';
                         pulseClass = 'arrival-pulse';
-                        playAlertSound("C5");
+                        // playAlertSound("C5", 0); // Sound Removed
                         break;
                     case 'chaos-alert':
                         avatarColor = 'bg-purple-500';
@@ -303,7 +305,7 @@
                         avatarLetter = 'C';
                         botName = 'Chaos Alert';
                         pulseClass = 'arrival-pulse';
-                        playAlertSound("D5");
+                        // playAlertSound("D5", 100); // Sound Removed
                         break;
                     case 'good-alert':
                         avatarColor = 'bg-blue-500';
@@ -315,7 +317,16 @@
                         avatarLetter = 'G';
                         botName = 'Good Alert';
                         pulseClass = 'arrival-pulse';
-                        playAlertSound("E5");
+                        // playAlertSound("E5", 200); // Sound Removed
+                        break;
+                    
+                    // NEW TYPE
+                    case 'arrival-all':
+                        avatarColor = 'bg-green-500';
+                        avatarLetter = 'A';
+                        botName = 'Arrival Alert';
+                        pulseClass = 'arrival-pulse';
+                        playAlertSound("E5"); // Play one sound for all
                         break;
                 }
 
@@ -392,36 +403,37 @@
                 const departureTime = new Date(nextStepTime + DOCK_TIME);
                 const alertTime1Min = nextStepTime - (1 * MINUTE);
                 
-                // --- GOOD BOAT ---
-                scheduleAlert(alertTime1Min - now, `Good Boat arriving at ${nextState.good} in 1 MINUTE!`, 'good-alert', allTimers);
-                scheduleAlert(nextStepTime - now, `<strong>ALERT: Good Boat has ARRIVED at ${nextState.good}.</strong>`, 'good-arrival', allTimers);
-                scheduleAlert(departureTime.getTime() - now, `Good Boat has DEPARTED from ${nextState.good}.`, 'good-alert', allTimers);
+                // --- COMBINED 1-MINUTE ALERT ---
+                const alertMsg1Min = `Boats arriving in 1 MINUTE!
+                    <br>• Good &rarr; <strong>${nextState.good}</strong>
+                    <br>• Evil &rarr; <strong>${nextState.evil}</strong>
+                    <br>• Chaos &rarr; <strong>${nextState.chaos}</strong>`;
+                scheduleAlert(alertTime1Min - now, alertMsg1Min, 'system', allTimers);
+
+                // --- COMBINED ARRIVAL ALERT ---
+                const alertMsgArrival = `<strong>ALERT: Boats have ARRIVED!</strong>
+                    <br>• Good @ <strong>${nextState.good}</strong>
+                    <br>• Evil @ <strong>${nextState.evil}</strong>
+                    <br>• Chaos @ <strong>${nextState.chaos}</strong>`;
+                scheduleAlert(nextStepTime - now, alertMsgArrival, 'arrival-all', allTimers);
+
+                // --- COMBINED DEPARTURE ALERT ---
+                const alertMsgDeparture = `Boats have DEPARTED.
+                    <br>• Good from <strong>${nextState.good}</strong>
+                    <br>• Evil from <strong>${nextState.evil}</strong>
+                    <br>• Chaos from <strong>${nextState.chaos}</strong>`;
+                scheduleAlert(departureTime.getTime() - now, alertMsgDeparture, 'system', allTimers);
+
+                // --- Update Statuses (still needed) ---
                 updateStatus("Good", arrivalTime, nextState.good);
-
-                // --- EVIL BOAT ---
-                scheduleAlert(alertTime1Min - now, `Evil Boat arriving at ${nextState.evil} in 1 MINUTE!`, 'evil-alert', allTimers);
-                scheduleAlert(nextStepTime - now, `<strong>ALERT: Evil Boat has ARRIVED at ${nextState.evil}.</strong>`, 'evil-arrival', allTimers);
-                scheduleAlert(departureTime.getTime() - now, `Evil Boat has DEPARTED from ${nextState.evil}.`, 'evil-alert', allTimers);
                 updateStatus("Evil", arrivalTime, nextState.evil);
-
-                // --- CHAOS BOAT ---
-                scheduleAlert(alertTime1Min - now, `Chaos Boat arriving at ${nextState.chaos} in 1 MINUTE!`, 'chaos-alert', allTimers);
-                scheduleAlert(nextStepTime - now, `<strong>ALERT: Chaos Boat has ARRIVED at ${nextState.chaos}.</strong>`, 'chaos-arrival', allTimers);
-                scheduleAlert(departureTime.getTime() - now, `Chaos Boat has DEPARTED from ${nextState.chaos}.`, 'chaos-alert', allTimers);
                 updateStatus("Chaos", arrivalTime, nextState.chaos);
 
                 // Schedule the next loop
-                const nextLoopDelay = (departureTime.getTime() - now) + 1000;
+                const nextLoopDelay = (departureTime.getTime() - now) + 1000; // 1 second after departure
                 const loopTimerId = setTimeout(() => scheduleLoop(loopCount + 1), nextLoopDelay);
                 allTimers.push(loopTimerId);
             }
-
-            // --- Initial Setup & Event Listeners ---
-            
-            postMessage("Welcome to the Realm Boat Tracker! This tracker is live. Alerts will appear automatically.", 'system');
-
-            // Add a one-time click listener to the body to enable audio
-            document.body.addEventListener('click', initAudio, { once: true });
 
             // Mute Button Listener
             muteButton.addEventListener('click', () => {
